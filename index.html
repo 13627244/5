@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二手交換平台</title>
+    <style>
+        :root {
+            --bg: #f5f7fa; --card-bg: #fff; --primary: #2d6a4f;
+            --primary-hover: #1b4332; --done-bg: #f3f4f6; --done-text: #6b7280;
+            --border: #e5e7eb; --shadow: 0 1px 3px rgba(0,0,0,0.08);
+            --radius: 12px; --danger: #dc2626; --danger-hover: #b91c1c;
+            --text: #1f2937; --label: #4b5563; --secondary-bg: #e5e7eb;
+            --input-bg: #fff; --modal-bg: #fff; --stats-bg: #fff;
+            --badge-active-bg: #d1fae5; --badge-active-text: #065f46;
+            --badge-done-bg: #fee2e2; --badge-done-text: #991b1b;
+        }
+        body.dark-mode {
+            --bg: #1e293b; --card-bg: #334155; --primary: #4ade80;
+            --primary-hover: #22c55e; --done-bg: #475569; --done-text: #94a3b8;
+            --border: #475569; --shadow: 0 1px 3px rgba(0,0,0,0.3);
+            --danger: #f87171; --danger-hover: #ef4444;
+            --text: #f1f5f9; --label: #cbd5e1; --secondary-bg: #475569;
+            --input-bg: #475569; --modal-bg: #334155; --stats-bg: #334155;
+            --badge-active-bg: #14532d; --badge-active-text: #86efac;
+            --badge-done-bg: #7f1d1d; --badge-done-text: #fca5a5;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            background: var(--bg); color: var(--text);
+            display: flex; justify-content: center; padding: 2rem 1rem; line-height: 1.5;
+            transition: background 0.3s, color 0.3s;
+        }
+        .app { width: 100%; max-width: 750px; display: flex; flex-direction: column; gap: 1.8rem; }
+        h1 { text-align: center; color: var(--primary); font-size: 2rem; font-weight: 700; }
+        .form-panel {
+            background: var(--card-bg); padding: 1.5rem;
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            display: flex; flex-direction: column; gap: 1rem;
+            transition: background 0.3s;
+        }
+        .form-row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 180px; }
+        label { font-size: 0.85rem; font-weight: 600; color: var(--label); }
+        input, select, button {
+            padding: 0.7rem 0.9rem; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 0.95rem; font-family: inherit;
+            background: var(--input-bg); color: var(--text);
+            transition: 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(45,106,79,0.12);
+        }
+        .error-message { color: var(--danger); font-size: 0.8rem; min-height: 1.2em; }
+        button {
+            background: var(--primary); color: white; border: none; cursor: pointer;
+            font-weight: 600; display: inline-flex; align-items: center; justify-content: center;
+            gap: 0.4rem; white-space: nowrap;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.danger { background: var(--danger); }
+        button.danger:hover { background: var(--danger-hover); }
+        button.secondary { background: var(--secondary-bg); color: var(--text); }
+        button.secondary:hover { filter: brightness(0.9); }
+        .form-actions { display: flex; gap: 0.5rem; align-self: flex-end; flex-wrap: wrap; }
+        #cancelEditBtn { display: none; }
+        .toolbar { display: flex; flex-direction: column; gap: 0.8rem; }
+        .search-box input { width: 100%; padding: 0.7rem 1rem; border-radius: 30px; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        .filter-btn {
+            background: var(--secondary-bg); color: var(--text); border: none;
+            padding: 0.4rem 1rem; border-radius: 30px; font-weight: 500;
+            cursor: pointer; font-size: 0.9rem;
+        }
+        .filter-btn.active { background: var(--primary); color: white; }
+        .filter-label { font-weight: 600; margin-right: 0.3rem; font-size: 0.9rem; color: var(--label); }
+
+        /* 視圖切換 + 深色模式 + 排序 */
+        .top-controls {
+            display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: space-between;
+            align-items: center;
+        }
+        .view-toggle-bar, .theme-toggle-bar, .sort-bar {
+            display: flex; gap: 0.5rem; align-items: center;
+        }
+        .sort-bar select {
+            padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.9rem;
+            background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+        }
+
+        /* 統計摘要 */
+        .stats-bar {
+            display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center;
+            font-size: 0.95rem; font-weight: 500;
+            background: var(--stats-bg); padding: 0.8rem 1.5rem;
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            transition: background 0.3s;
+        }
+        .stats-bar span {
+            background: var(--secondary-bg); padding: 0.3rem 1rem; border-radius: 20px;
+        }
+
+        /* 圖表容器 */
+        .chart-container {
+            background: var(--card-bg); border-radius: var(--radius);
+            box-shadow: var(--shadow); padding: 1rem; display: none;
+        }
+        .chart-container.show { display: block; }
+        canvas { width: 100%; max-height: 200px; }
+
+        /* 卡片列表 */
+        .records-list { display: flex; flex-direction: column; gap: 1rem; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: var(--card-bg); border-radius: var(--radius);
+            padding: 1.2rem 1.4rem; box-shadow: var(--shadow);
+            display: flex; flex-direction: column; gap: 0.7rem;
+            border-left: 5px solid var(--primary);
+            animation: fadeIn 0.3s ease;
+            transition: background 0.3s;
+        }
+        .card.done { background: var(--done-bg); border-left-color: #9ca3af; opacity: 0.8; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; }
+        .item-name { font-weight: 700; font-size: 1.15rem; word-break: break-word; }
+        .card.done .item-name { text-decoration: line-through; color: var(--done-text); }
+        .badge {
+            font-size: 0.75rem; padding: 0.3rem 0.8rem;
+            border-radius: 20px; font-weight: 600;
+            background: var(--badge-active-bg); color: var(--badge-active-text);
+        }
+        .badge.done-badge { background: var(--badge-done-bg); color: var(--badge-done-text); }
+        .card-details { display: flex; flex-wrap: wrap; gap: 0.8rem; font-size: 0.9rem; color: var(--text); }
+        .card-details span { background: var(--secondary-bg); padding: 0.2rem 0.8rem; border-radius: 20px; }
+        .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+        .card-actions button {
+            padding: 0.4rem 1rem; font-size: 0.85rem; border-radius: 20px;
+            background: var(--secondary-bg); color: var(--text); font-weight: 500;
+        }
+        .card-actions button:hover { filter: brightness(0.9); }
+        .card-actions button.danger { background: var(--danger); color: white; }
+
+        /* 留言區塊 */
+        .comments-section {
+            margin-top: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.5rem;
+            display: none;
+        }
+        .comments-section.open { display: block; }
+        .comment-list { max-height: 150px; overflow-y: auto; margin-bottom: 0.5rem; }
+        .comment-item { background: var(--secondary-bg); padding: 0.3rem 0.7rem; border-radius: 12px; margin-bottom: 0.3rem; font-size: 0.85rem; }
+        .comment-input-row { display: flex; gap: 0.5rem; }
+        .comment-input-row input { flex: 1; }
+
+        /* 表格 */
+        .table-container { overflow-x: auto; animation: fadeIn 0.3s ease; }
+        table { width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+        th, td { padding: 0.8rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--secondary-bg); font-weight: 600; color: var(--label); font-size: 0.9rem; }
+        td { font-size: 0.9rem; color: var(--text); }
+        tr.done-row td { text-decoration: line-through; color: var(--done-text); }
+        .table-actions button {
+            padding: 0.3rem 0.8rem; font-size: 0.8rem; border-radius: 20px;
+            background: var(--secondary-bg); color: var(--text); border: none; cursor: pointer; margin-right: 0.3rem;
+        }
+        .table-actions button.danger { background: var(--danger); color: white; }
+
+        /* 骨架屏 */
+        .skeleton {
+            background: linear-gradient(90deg, var(--secondary-bg) 25%, var(--card-bg) 50%, var(--secondary-bg) 75%);
+            background-size: 200% 100%; animation: shimmer 1.5s infinite;
+            border-radius: var(--radius); height: 100px; margin-bottom: 1rem;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        .empty-message { text-align: center; padding: 3rem; color: #9ca3af; font-size: 1.1rem; }
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.4);
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: var(--modal-bg); padding: 2rem; border-radius: var(--radius);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center;
+            max-width: 400px; width: 90%; color: var(--text);
+        }
+        .modal-content p { margin-bottom: 1.5rem; font-size: 1.1rem; }
+        .modal-actions { display: flex; gap: 1rem; justify-content: center; }
+        .modal-actions button { min-width: 80px; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <h1>🔄 二手交換平台</h1>
+
+    <!-- 頂部控制列：深色模式 + 視圖切換 + 排序 -->
+    <div class="top-controls">
+        <div class="theme-toggle-bar">
+            <button id="darkModeToggle" class="secondary">🌙 深色模式</button>
+        </div>
+        <div class="view-toggle-bar">
+            <button class="view-toggle-btn active" data-view="card">卡片</button>
+            <button class="view-toggle-btn" data-view="table">表格</button>
+        </div>
+        <div class="sort-bar">
+            <select id="sortSelect">
+                <option value="time-desc">時間：新 → 舊</option>
+                <option value="time-asc">時間：舊 → 新</option>
+                <option value="price-desc">價格：高 → 低</option>
+                <option value="price-asc">價格：低 → 高</option>
+                <option value="name-asc">名稱：A → Z</option>
+                <option value="name-desc">名稱：Z → A</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-panel" id="formPanel">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="itemName">物品名稱 *</label>
+                <input type="text" id="itemName" placeholder="例：機械鍵盤">
+                <span class="error-message" id="itemNameError"></span>
+            </div>
+            <div class="form-group">
+                <label for="price">價格 *</label>
+                <input type="text" id="price" placeholder="例：300 或 免費">
+                <span class="error-message" id="priceError"></span>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="category">分類 *</label>
+                <select id="category">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="電子產品">電子產品</option>
+                    <option value="書籍">書籍</option>
+                    <option value="衣物">衣物</option>
+                    <option value="家具">家具</option>
+                    <option value="其他">其他</option>
+                </select>
+                <span class="error-message" id="categoryError"></span>
+            </div>
+            <div class="form-group">
+                <label for="contact">聯絡方式</label>
+                <input type="text" id="contact" placeholder="IG / 電話（可選）">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button id="cancelEditBtn" class="secondary">取消編輯</button>
+            <button id="submitBtn">➕ 新增二手物品</button>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 搜尋物品名稱...">
+        </div>
+        <div class="filter-bar">
+            <span class="filter-label">狀態：</span>
+            <button class="filter-btn active" data-status="all">全部</button>
+            <button class="filter-btn" data-status="active">未售出</button>
+            <button class="filter-btn" data-status="done">已售出</button>
+        </div>
+        <div class="filter-bar">
+            <span class="filter-label">分類：</span>
+            <button class="filter-btn active" data-category="all">全部</button>
+            <button class="filter-btn" data-category="電子產品">電子產品</button>
+            <button class="filter-btn" data-category="書籍">書籍</button>
+            <button class="filter-btn" data-category="衣物">衣物</button>
+            <button class="filter-btn" data-category="家具">家具</button>
+            <button class="filter-btn" data-category="其他">其他</button>
+        </div>
+    </div>
+
+    <!-- 統計摘要 + 圖表按鈕 -->
+    <div class="stats-bar" id="statsBar">
+        <span id="statAll">全部 0 筆</span>
+        <span id="statActive">未售出 0 筆</span>
+        <span id="statDone">已售出 0 筆</span>
+    </div>
+    <div style="text-align: right">
+        <button id="chartToggleBtn" class="secondary">📊 顯示統計圖</button>
+    </div>
+    <div class="chart-container" id="chartContainer">
+        <canvas id="categoryChart"></canvas>
+    </div>
+
+    <!-- 骨架屏容器 -->
+    <div id="skeletonContainer" class="records-list" style="display:none;">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+
+    <div id="recordsContainer" class="records-list"></div>
+</div>
+
+<div class="modal-overlay" id="confirmModal">
+    <div class="modal-content">
+        <p id="confirmMessage"></p>
+        <div class="modal-actions">
+            <button id="confirmNo" class="secondary">取消</button>
+            <button id="confirmYes" class="danger">確認</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwEqUx1D2NYnaDxEfvZN_AlQVvEB4q5HOzLCa7NdGvUuoORuU9Ea6WhCjTLYB9LDG-SlA/exec';
+    const STORAGE_KEY = 'records';
+    let editingId = null;
+    let currentStatusFilter = 'all';
+    let currentCategoryFilter = 'all';
+    let currentSearchTerm = '';
+    let currentView = 'card'; // card / table
+    let currentSort = 'time-desc'; // 排序方式
+    let confirmCallback = null;
+    let isLoading = false;
+
+    // DOM
+    const formPanel = document.getElementById('formPanel');
+    const itemNameInput = document.getElementById('itemName');
+    const priceInput = document.getElementById('price');
+    const categorySelect = document.getElementById('category');
+    const contactInput = document.getElementById('contact');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+    const searchInput = document.getElementById('searchInput');
+    const recordsContainer = document.getElementById('recordsContainer');
+    const skeletonContainer = document.getElementById('skeletonContainer');
+    const confirmModal = document.getElementById('confirmModal');
+    const confirmMessage = document.getElementById('confirmMessage');
+    const confirmYes = document.getElementById('confirmYes');
+    const confirmNo = document.getElementById('confirmNo');
+    const statAll = document.getElementById('statAll');
+    const statActive = document.getElementById('statActive');
+    const statDone = document.getElementById('statDone');
+    const chartToggleBtn = document.getElementById('chartToggleBtn');
+    const chartContainer = document.getElementById('chartContainer');
+    const categoryChart = document.getElementById('categoryChart');
+    const darkModeToggle = document.getElementById('darkModeToggle');
+    const sortSelect = document.getElementById('sortSelect');
+
+    // ========== 深色模式 ==========
+    function initDarkMode() {
+        const saved = localStorage.getItem('darkMode');
+        if (saved === 'true') {
+            document.body.classList.add('dark-mode');
+            darkModeToggle.textContent = '☀️ 淺色模式';
+        }
+    }
+    darkModeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('dark-mode');
+        const isDark = document.body.classList.contains('dark-mode');
+        localStorage.setItem('darkMode', isDark);
+        darkModeToggle.textContent = isDark ? '☀️ 淺色模式' : '🌙 深色模式';
+    });
+
+    // ========== Sheet 同步 ==========
+    async function syncToSheet(payload) {
+        try {
+            await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify(payload)
+            });
+        } catch (err) { console.warn('同步失敗', err); }
+    }
+
+    async function fetchRecordsFromSheet() {
+        const res = await fetch(APPS_SCRIPT_URL);
+        const data = await res.json();
+        if (!data.ok || !data.records) throw new Error('無效資料');
+        return data.records.map(normalizeRecord);
+    }
+
+    function normalizeRecord(record) {
+        return {
+            id: record.ID || record.id || '',
+            createdAt: record.CreatedAt || record.createdAt || '',
+            status: record.Status || record.status || 'active',
+            itemName: record.ItemName || record.itemName || '',
+            price: record.Price || record.price || '',
+            category: record.Category || record.category || '',
+            contact: record.Contact || record.contact || ''
+        };
+    }
+
+    // ========== localStorage 核心 ==========
+    function loadDataLocal() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    }
+    function saveDataLocal(record) {
+        const records = loadDataLocal();
+        records.push(record);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+    function updateRecordLocal(id, changes) {
+        const records = loadDataLocal();
+        const idx = records.findIndex(r => r.id === id);
+        if (idx === -1) return;
+        records[idx] = { ...records[idx], ...changes };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+    function deleteRecordLocal(id) {
+        let records = loadDataLocal();
+        records = records.filter(r => r.id !== id);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    async function loadData() {
+        try {
+            const records = await fetchRecordsFromSheet();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            return records;
+        } catch (err) {
+            console.warn('改用 localStorage', err);
+            return loadDataLocal();
+        }
+    }
+
+    // ========== 留言功能 (localStorage) ==========
+    function getComments(itemId) {
+        const raw = localStorage.getItem(`comments_${itemId}`);
+        return raw ? JSON.parse(raw) : [];
+    }
+    function addComment(itemId, text) {
+        const comments = getComments(itemId);
+        comments.push({ id: Date.now().toString(), text, createdAt: new Date().toISOString() });
+        localStorage.setItem(`comments_${itemId}`, JSON.stringify(comments));
+        return comments;
+    }
+    function renderCommentsSection(itemId, container) {
+        const comments = getComments(itemId);
+        container.innerHTML = `
+            <div class="comment-list">${comments.map(c => `<div class="comment-item">${escapeHtml(c.text)}</div>`).join('')}</div>
+            <div class="comment-input-row">
+                <input type="text" class="comment-input" placeholder="輸入留言...">
+                <button class="comment-submit-btn secondary">送出</button>
+            </div>`;
+        container.querySelector('.comment-submit-btn').addEventListener('click', () => {
+            const input = container.querySelector('.comment-input');
+            const text = input.value.trim();
+            if (text) {
+                addComment(itemId, text);
+                renderCommentsSection(itemId, container);
+            }
+        });
+    }
+
+    // ========== 表單等 ==========
+    function getFormData() {
+        return {
+            itemName: itemNameInput.value.trim(),
+            price: priceInput.value.trim(),
+            category: categorySelect.value,
+            contact: contactInput.value.trim()
+        };
+    }
+    function clearForm() {
+        itemNameInput.value = ''; priceInput.value = '';
+        categorySelect.value = ''; contactInput.value = '';
+        clearErrors(); exitEditMode();
+    }
+    function setFormData(record) {
+        itemNameInput.value = record.itemName || '';
+        priceInput.value = record.price || '';
+        categorySelect.value = record.category || '';
+        contactInput.value = record.contact || '';
+        editingId = record.id;
+        submitBtn.textContent = '💾 更新物品';
+        cancelEditBtn.style.display = 'inline-flex';
+        clearErrors();
+    }
+    function exitEditMode() {
+        editingId = null;
+        submitBtn.textContent = '➕ 新增二手物品';
+        cancelEditBtn.style.display = 'none';
+    }
+    function validateForm() {
+        let isValid = true;
+        const data = getFormData();
+        if (!data.itemName) { showError('itemNameError','必填'); isValid = false; }
+        else showError('itemNameError','');
+        if (!data.price) { showError('priceError','必填'); isValid = false; }
+        else showError('priceError','');
+        if (!data.category) { showError('categoryError','必填'); isValid = false; }
+        else showError('categoryError','');
+        return isValid;
+    }
+    function showError(id, msg) { document.getElementById(id).textContent = msg; }
+    function clearErrors() { ['itemNameError','priceError','categoryError'].forEach(id => showError(id,'')); }
+    function showConfirm(msg, cb) {
+        confirmMessage.textContent = msg; confirmCallback = cb;
+        confirmModal.classList.add('active');
+    }
+    function hideConfirm() { confirmModal.classList.remove('active'); confirmCallback = null; }
+
+    function createRecord(formData) {
+        return {
+            id: Date.now() + '_' + Math.floor(Math.random()*10000),
+            createdAt: new Date().toISOString(),
+            status: 'active',
+            itemName: formData.itemName,
+            price: formData.price,
+            category: formData.category,
+            contact: formData.contact || ''
+        };
+    }
+    function escapeHtml(text) {
+        const div = document.createElement('div'); div.textContent = text; return div.innerHTML;
+    }
+
+    // ========== 排序邏輯 ==========
+    function applySort(records) {
+        const sorted = [...records];
+        switch(currentSort) {
+            case 'time-asc': return sorted.sort((a,b) => a.createdAt.localeCompare(b.createdAt));
+            case 'time-desc': return sorted.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
+            case 'price-asc': return sorted.sort((a,b) => parseFloat(a.price) - parseFloat(b.price));
+            case 'price-desc': return sorted.sort((a,b) => parseFloat(b.price) - parseFloat(a.price));
+            case 'name-asc': return sorted.sort((a,b) => a.itemName.localeCompare(b.itemName));
+            case 'name-desc': return sorted.sort((a,b) => b.itemName.localeCompare(a.itemName));
+            default: return sorted;
+        }
+    }
+
+    function updateStats(records) {
+        const total = records.length;
+        const active = records.filter(r => r.status==='active').length;
+        const done = records.filter(r => r.status==='done').length;
+        statAll.textContent = `全部 ${total} 筆`;
+        statActive.textContent = `未售出 ${active} 筆`;
+        statDone.textContent = `已售出 ${done} 筆`;
+    }
+
+    // ========== 長條圖 ==========
+    function drawChart(records) {
+        if (!categoryChart) return;
+        const categories = ['電子產品','書籍','衣物','家具','其他'];
+        const counts = categories.map(cat => records.filter(r => r.category === cat).length);
+        const ctx = categoryChart.getContext('2d');
+        categoryChart.width = categoryChart.parentElement.clientWidth;
+        categoryChart.height = 200;
+        const w = categoryChart.width, h = categoryChart.height;
+        ctx.clearRect(0,0,w,h);
+        const max = Math.max(...counts, 1);
+        const barWidth = w / categories.length - 10;
+        categories.forEach((cat, i) => {
+            const barH = (counts[i] / max) * (h - 30);
+            ctx.fillStyle = '#2d6a4f';
+            ctx.fillRect(i * (w/categories.length) + 5, h - barH - 20, barWidth, barH);
+            ctx.fillStyle = document.body.classList.contains('dark-mode') ? '#f1f5f9' : '#1f2937';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(cat, i * (w/categories.length) + w/categories.length/2, h - 5);
+            ctx.fillText(counts[i], i * (w/categories.length) + w/categories.length/2, h - barH - 25);
+        });
+    }
+
+    // ========== 渲染 ==========
+    function showLoading(show) {
+        isLoading = show;
+        skeletonContainer.style.display = show ? 'flex' : 'none';
+        recordsContainer.style.display = show ? 'none' : (currentView==='card'?'flex':'block');
+    }
+
+    async function renderList(recordsToShow) {
+        if (isLoading) return;
+        if (!recordsToShow || recordsToShow.length === 0) {
+            let msg = '尚無物品，快來刊登第一筆！';
+            if (currentStatusFilter==='active') msg = '所有物品都已售出 🎉';
+            else if (currentStatusFilter==='done') msg = '還沒有已售出的物品';
+            else if (currentCategoryFilter!=='all') msg = `沒有「${currentCategoryFilter}」分類的物品`;
+            recordsContainer.innerHTML = `<div class="empty-message">${msg}</div>`;
+            updateStats([]);
+            drawChart([]);
+            return;
+        }
+
+        const sorted = applySort(recordsToShow);
+        updateStats(sorted);
+        drawChart(sorted);
+
+        if (currentView === 'card') {
+            recordsContainer.className = 'records-list';
+            recordsContainer.style.display = 'flex';
+            recordsContainer.innerHTML = sorted.map(record => {
+                const isDone = record.status === 'done';
+                const date = new Date(record.createdAt).toLocaleString('zh-TW', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+                return `
+                <div class="card ${isDone?'done':''}" data-id="${record.id}">
+                    <div class="card-header">
+                        <span class="item-name">${escapeHtml(record.itemName)}</span>
+                        <span class="badge ${isDone?'done-badge':''}">${isDone?'已售出':'未售出'}</span>
+                    </div>
+                    <div class="card-details">
+                        <span>💰 ${escapeHtml(record.price)}</span>
+                        <span>📂 ${escapeHtml(record.category)}</span>
+                        ${record.contact ? `<span>📞 ${escapeHtml(record.contact)}</span>` : ''}
+                        <span>🕒 ${date}</span>
+                    </div>
+                    <div class="card-actions">
+                        <button class="toggle-status-btn" data-id="${record.id}" data-new-status="${isDone?'active':'done'}">${isDone?'↩️ 設為未售出':'✅ 標記已售出'}</button>
+                        <button class="edit-btn" data-id="${record.id}">✏️ 編輯</button>
+                        <button class="delete-btn danger" data-id="${record.id}">🗑️ 刪除</button>
+                        <button class="duplicate-btn" data-id="${record.id}">📋 複製</button>
+                        <button class="comment-toggle-btn" data-id="${record.id}">💬 留言</button>
+                    </div>
+                    <div class="comments-section" id="comments-${record.id}"></div>
+                </div>`;
+            }).join('');
+        } else {
+            recordsContainer.className = 'table-container';
+            recordsContainer.style.display = 'block';
+            let html = `<table><thead><tr><th>名稱</th><th>價格</th><th>分類</th><th>聯絡</th><th>狀態</th><th>時間</th><th>操作</th></tr></thead><tbody>`;
+            sorted.forEach(record => {
+                const isDone = record.status === 'done';
+                const date = new Date(record.createdAt).toLocaleString('zh-TW', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+                html += `<tr class="${isDone?'done-row':''}" data-id="${record.id}">
+                    <td>${escapeHtml(record.itemName)}</td><td>${escapeHtml(record.price)}</td>
+                    <td>${escapeHtml(record.category)}</td><td>${escapeHtml(record.contact||'-')}</td>
+                    <td>${isDone?'已售出':'未售出'}</td><td>${date}</td>
+                    <td class="table-actions">
+                        <button class="toggle-status-btn" data-id="${record.id}" data-new-status="${isDone?'active':'done'}">${isDone?'↩️ 未售出':'✅ 已售出'}</button>
+                        <button class="edit-btn" data-id="${record.id}">✏️</button>
+                        <button class="delete-btn danger" data-id="${record.id}">🗑️</button>
+                        <button class="duplicate-btn" data-id="${record.id}">📋</button>
+                    </td></tr>`;
+            });
+            html += '</tbody></table>';
+            recordsContainer.innerHTML = html;
+        }
+
+        bindCardEvents();
+        // 預設展開留言？不，點擊才展開
+    }
+
+    function bindCardEvents() {
+        // 狀態切換
+        document.querySelectorAll('.toggle-status-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const id = this.dataset.id;
+                const newStatus = this.dataset.newStatus;
+                const msg = newStatus==='done' ? '確定標記為已售出？' : '確定恢復為未售出？';
+                showConfirm(msg, async () => {
+                    updateRecordLocal(id, { status: newStatus });
+                    await syncToSheet({ action:'update', id, changes:{ status: newStatus } });
+                    await applyFilterAndRender();
+                });
+            });
+        });
+        // 編輯
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const id = this.dataset.id;
+                const records = await loadData();
+                const record = records.find(r => r.id === id);
+                if (record) { setFormData(record); formPanel.scrollIntoView({ behavior:'smooth' }); }
+            });
+        });
+        // 刪除
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                showConfirm('確定刪除？', async () => {
+                    deleteRecordLocal(id);
+                    await syncToSheet({ action:'delete', id });
+                    if (editingId === id) clearForm();
+                    await applyFilterAndRender();
+                });
+            });
+        });
+        // 複製
+        document.querySelectorAll('.duplicate-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const id = this.dataset.id;
+                const records = await loadData();
+                const original = records.find(r => r.id === id);
+                if (!original) return;
+                const duplicate = createRecord({
+                    itemName: original.itemName,
+                    price: original.price,
+                    category: original.category,
+                    contact: original.contact
+                });
+                saveDataLocal(duplicate);
+                await syncToSheet({ action:'create', record: duplicate });
+                await applyFilterAndRender();
+            });
+        });
+        // 留言切換 (僅卡片模式)
+        document.querySelectorAll('.comment-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const section = document.getElementById(`comments-${id}`);
+                if (!section) return;
+                if (section.classList.contains('open')) {
+                    section.classList.remove('open');
+                } else {
+                    section.classList.add('open');
+                    renderCommentsSection(id, section);
+                }
+            });
+        });
+    }
+
+    async function applyFilterAndRender() {
+        showLoading(true);
+        let records = await loadData();
+        if (currentStatusFilter !== 'all') records = records.filter(r => r.status === currentStatusFilter);
+        if (currentCategoryFilter !== 'all') records = records.filter(r => r.category === currentCategoryFilter);
+        if (currentSearchTerm.trim()) {
+            const term = currentSearchTerm.trim().toLowerCase();
+            records = records.filter(r => r.itemName.toLowerCase().includes(term));
+        }
+        showLoading(false);
+        renderList(records);
+    }
+
+    // ========== 初始化 ==========
+    async function init() {
+        initDarkMode();
+        await applyFilterAndRender();
+
+        submitBtn.addEventListener('click', async () => {
+            if (!validateForm()) return;
+            const formData = getFormData();
+            if (editingId) {
+                updateRecordLocal(editingId, formData);
+                await syncToSheet({ action:'update', id:editingId, changes:formData });
+                clearForm();
+            } else {
+                const newRecord = createRecord(formData);
+                saveDataLocal(newRecord);
+                await syncToSheet({ action:'create', record:newRecord });
+                clearForm();
+            }
+            await applyFilterAndRender();
+        });
+        cancelEditBtn.addEventListener('click', clearForm);
+        searchInput.addEventListener('input', async () => {
+            currentSearchTerm = searchInput.value;
+            await applyFilterAndRender();
+        });
+
+        // 狀態過濾
+        document.querySelectorAll('.filter-btn[data-status]').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                document.querySelectorAll('.filter-btn[data-status]').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentStatusFilter = this.dataset.status;
+                await applyFilterAndRender();
+            });
+        });
+        // 分類過濾
+        document.querySelectorAll('.filter-btn[data-category]').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                document.querySelectorAll('.filter-btn[data-category]').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentCategoryFilter = this.dataset.category;
+                await applyFilterAndRender();
+            });
+        });
+        // 視圖切換
+        document.querySelectorAll('.view-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                document.querySelectorAll('.view-toggle-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentView = this.dataset.view;
+                await applyFilterAndRender();
+            });
+        });
+        // 排序切換
+        sortSelect.addEventListener('change', async () => {
+            currentSort = sortSelect.value;
+            await applyFilterAndRender();
+        });
+        // 圖表開關
+        chartToggleBtn.addEventListener('click', () => {
+            chartContainer.classList.toggle('show');
+            chartToggleBtn.textContent = chartContainer.classList.contains('show') ? '📊 隱藏統計圖' : '📊 顯示統計圖';
+            if (chartContainer.classList.contains('show')) {
+                // 重繪圖表 (需要當前全體 records)
+                loadData().then(records => drawChart(records));
+            }
+        });
+
+        confirmYes.addEventListener('click', async () => {
+            if (confirmCallback) await confirmCallback();
+            hideConfirm();
+        });
+        confirmNo.addEventListener('click', hideConfirm);
+        confirmModal.addEventListener('click', e => { if (e.target===confirmModal) hideConfirm(); });
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>
